@@ -132,7 +132,9 @@ def process_image(input_path: str, output_path: str,
                  brightness: float = 0, contrast: float = 1.0, 
                  saturation: float = 1.0, hue: float = 0, 
                  exposure: float = 0, accessibility_filter: str = None,
-                 auto_enhance: bool = False) -> str:
+                 auto_enhance: bool = False,
+                 sharpness: float = 0.0,
+                 gamma: float = 1.0) -> str:
     """
     Enhanced image processing with explainable AI and perceptual quality metrics
     """
@@ -177,9 +179,8 @@ def process_image(input_path: str, output_path: str,
         img_float = np.clip(img_float * (2 ** exposure), 0, 1)
     
     # Apply gamma correction for better tone mapping
-    if contrast != 1.0:
-        gamma = 1.0 / contrast if contrast > 0 else 1.0
-        img_float = np.power(img_float, gamma)
+    if gamma and gamma > 0 and gamma != 1.0:
+        img_float = np.power(np.clip(img_float, 0, 1), 1.0 / gamma)
     
     # Convert back to uint8
     img_processed = (img_float * 255).astype(np.uint8)
@@ -199,6 +200,13 @@ def process_image(input_path: str, output_path: str,
         # Convert back to BGR
         img_processed = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
     
+    # Apply unsharp mask for sharpness after color/tone adjustments
+    if sharpness and sharpness > 0:
+        # Clip sharpness to a sane range (0 - 2)
+        amount = float(max(0.0, min(2.0, sharpness)))
+        blurred = cv2.GaussianBlur(img_processed, (0, 0), sigmaX=1.0 + amount)
+        img_processed = cv2.addWeighted(img_processed, 1.0 + amount, blurred, -amount, 0)
+
     # Apply accessibility filters if specified
     if accessibility_filter:
         img_processed = apply_accessibility_filters(img_processed, accessibility_filter)
@@ -215,7 +223,9 @@ def process_image(input_path: str, output_path: str,
         "contrast": contrast,
         "saturation": saturation,
         "hue": hue,
-        "exposure": exposure
+        "exposure": exposure,
+        "sharpness": sharpness,
+        "gamma": gamma
     }
     
     summary = generate_explainable_summary(original_metrics, processed_metrics, adjustments)

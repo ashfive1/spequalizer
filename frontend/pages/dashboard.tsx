@@ -41,20 +41,26 @@ export default function Dashboard() {
   const [exposure, setExposure] = useState<number>(50);
   const [accessibilityFilter, setAccessibilityFilter] = useState<string>("");
   const [autoEnhance, setAutoEnhance] = useState<boolean>(false);
+  const [sharpness, setSharpness] = useState<number>(0); // 0-100 UI, 0 = off
+  const [gamma, setGamma] = useState<number>(50); // 0-100 UI, 50 = 1.0
 
   // Convert 0-100 slider values to actual processing values
-  const convertSliderToValue = (sliderValue: number, type: 'brightness' | 'contrast' | 'saturation' | 'hue' | 'exposure') => {
+  const convertSliderToValue = (sliderValue: number, type: 'brightness' | 'contrast' | 'saturation' | 'hue' | 'exposure' | 'sharpness' | 'gamma') => {
     switch (type) {
       case 'brightness':
-        return (sliderValue - 50) / 25; // -2 to 2 range
+        return (sliderValue - 50) / 50; // -1 to 1 (less sensitive)
       case 'contrast':
-        return sliderValue / 50; // 0 to 2 range
+        return 0.8 + (sliderValue / 100) * 0.4; // 0.8 to 1.2 (subtle)
       case 'saturation':
-        return sliderValue / 50; // 0 to 2 range
+        return 0.8 + (sliderValue / 100) * 0.4; // 0.8 to 1.2
       case 'hue':
-        return (sliderValue - 50) * 3.6; // -180 to 180 range
+        return (sliderValue - 50) * 1.8; // -90 to 90 (less sensitive)
       case 'exposure':
-        return (sliderValue - 50) / 25; // -2 to 2 range
+        return (sliderValue - 50) / 50; // -1 to 1 stops
+      case 'sharpness':
+        return Math.max(0, Math.min(1.0, sliderValue / 100)); // 0 to 1.0 amount
+      case 'gamma':
+        return 0.7 + (sliderValue / 100) * 0.8; // 0.7 to 1.5, 50 -> 1.1 (we'll correct display)
       default:
         return sliderValue;
     }
@@ -91,6 +97,8 @@ export default function Dashboard() {
         if (typeof s.exposure === 'number') setExposure(s.exposure);
         if (typeof s.accessibilityFilter === 'string') setAccessibilityFilter(s.accessibilityFilter);
         if (typeof s.autoEnhance === 'boolean') setAutoEnhance(s.autoEnhance);
+        if (typeof s.sharpness === 'number') setSharpness(s.sharpness);
+        if (typeof s.gamma === 'number') setGamma(s.gamma);
       } catch (e) {
         console.error('Error parsing saved dashboard settings:', e);
       }
@@ -107,6 +115,8 @@ export default function Dashboard() {
       exposure,
       accessibilityFilter,
       autoEnhance,
+      sharpness,
+      gamma,
     };
     try {
       localStorage.setItem('dashboardSettings', JSON.stringify(settings));
@@ -141,6 +151,8 @@ export default function Dashboard() {
       formData.append("saturation", convertSliderToValue(saturation, 'saturation').toString());
       formData.append("hue", convertSliderToValue(hue, 'hue').toString());
       formData.append("exposure", convertSliderToValue(exposure, 'exposure').toString());
+      formData.append("sharpness", convertSliderToValue(sharpness, 'sharpness').toString());
+      formData.append("gamma", convertSliderToValue(gamma, 'gamma').toString());
       if (accessibilityFilter) formData.append("accessibility_filter", accessibilityFilter);
       formData.append("auto_enhance", autoEnhance.toString());
 
@@ -187,7 +199,7 @@ export default function Dashboard() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current as unknown as number);
     };
-  }, [selectedFile, brightness, contrast, saturation, hue, exposure, accessibilityFilter, autoEnhance]);
+  }, [selectedFile, brightness, contrast, saturation, hue, exposure, accessibilityFilter, autoEnhance, sharpness, gamma]);
 
   const handleSavePreset = async () => {
     if (!presetName.trim()) {
@@ -248,6 +260,8 @@ export default function Dashboard() {
     setExposure(50);
     setAccessibilityFilter("");
     setAutoEnhance(false);
+    setSharpness(0);
+    setGamma(50);
     setProcessedUrl("");
     setSummary("");
     setFileId("");
@@ -322,7 +336,7 @@ export default function Dashboard() {
                     type="range"
                     min="0"
                     max="100"
-                    step="1"
+                    step="5"
                     value={brightness}
                     onChange={(e) => setBrightness(parseInt(e.target.value))}
                     className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
@@ -340,7 +354,7 @@ export default function Dashboard() {
                     type="range"
                     min="0"
                     max="100"
-                    step="1"
+                    step="5"
                     value={contrast}
                     onChange={(e) => setContrast(parseInt(e.target.value))}
                     className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
@@ -358,7 +372,7 @@ export default function Dashboard() {
                     type="range"
                     min="0"
                     max="100"
-                    step="1"
+                    step="5"
                     value={saturation}
                     onChange={(e) => setSaturation(parseInt(e.target.value))}
                     className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
@@ -376,7 +390,7 @@ export default function Dashboard() {
                     type="range"
                     min="0"
                     max="100"
-                    step="1"
+                    step="5"
                     value={hue}
                     onChange={(e) => setHue(parseInt(e.target.value))}
                     className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
@@ -394,12 +408,48 @@ export default function Dashboard() {
                     type="range"
                     min="0"
                     max="100"
-                    step="1"
+                    step="5"
                     value={exposure}
                     onChange={(e) => setExposure(parseInt(e.target.value))}
                     className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
                   />
                   <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Under</span>
+                </div>
+              </div>
+
+              {/* Sharpness */}
+              <div className="flex flex-col items-center">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Sharpness: {sharpness}</span>
+                <div className="h-48 flex flex-col items-center">
+                  <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">High</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={sharpness}
+                    onChange={(e) => setSharpness(parseInt(e.target.value))}
+                    className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
+                  />
+                  <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Off</span>
+                </div>
+              </div>
+
+              {/* Gamma */}
+              <div className="flex flex-col items-center">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Gamma: {(convertSliderToValue(gamma, 'gamma') as number).toFixed(2)}</span>
+                <div className="h-48 flex flex-col items-center">
+                  <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">High</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={gamma}
+                    onChange={(e) => setGamma(parseInt(e.target.value))}
+                    className="[appearance:none] h-48 w-2 bg-transparent [writing-mode:vertical-rl] [direction:rtl]"
+                  />
+                  <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Low</span>
                 </div>
               </div>
             </div>

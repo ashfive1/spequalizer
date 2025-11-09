@@ -39,6 +39,8 @@ async def process_image_endpoint(
     saturation: Optional[float] = Form(1.0),
     hue: Optional[float] = Form(0),
     exposure: Optional[float] = Form(0),
+    sharpness: Optional[float] = Form(0.0),
+    gamma: Optional[float] = Form(1.0),
     accessibility_filter: Optional[str] = Form(None),
     auto_enhance: Optional[bool] = Form(False)
 ):
@@ -59,6 +61,8 @@ async def process_image_endpoint(
         saturation=saturation,
         hue=hue,
         exposure=exposure,
+        sharpness=sharpness,
+        gamma=gamma,
         accessibility_filter=accessibility_filter,
         auto_enhance=auto_enhance
     )
